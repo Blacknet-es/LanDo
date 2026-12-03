@@ -59,6 +59,14 @@ const translations = {
     account_exists: 'An account with that email already exists.',
     invalid_credentials: 'Incorrect email or password.',
     connection_failed: 'Could not connect to LanDo.',
+    request_failed: 'LanDo could not complete that request.',
+    invalid_request: 'Check the email address and password, then try again.',
+    api_route_missing: 'This API route was not found. Check the API version and server deployment.',
+    resource_not_found: 'The requested item could not be found.',
+    service_unavailable: 'The service could not complete the request. Check that the API and database are running.',
+    session_storage_failed: 'The session could not be saved on this device.',
+    session_storage_read_failed: 'The saved session could not be read from this device.',
+    session_storage_clear_failed: 'The session could not be cleared from this device.',
   },
   es: {
     greeting: 'Tu espacio, a tu ritmo.',
@@ -118,10 +126,24 @@ const translations = {
     account_exists: 'Ya existe una cuenta con ese correo.',
     invalid_credentials: 'Correo o contraseña incorrectos.',
     connection_failed: 'No se pudo conectar con LanDo.',
+    request_failed: 'LanDo no pudo completar la solicitud.',
+    invalid_request: 'Revisa el correo y la contraseña e inténtalo de nuevo.',
+    api_route_missing: 'No se encontró esta ruta de la API. Comprueba la versión de la API y el servicio.',
+    resource_not_found: 'No se encontró el elemento solicitado.',
+    service_unavailable: 'El servicio no pudo completar la solicitud. Comprueba que la API y la base de datos estén activas.',
+    session_storage_failed: 'No se pudo guardar la sesión en este dispositivo.',
+    session_storage_read_failed: 'No se pudo leer la sesión guardada en este dispositivo.',
+    session_storage_clear_failed: 'No se pudo borrar la sesión de este dispositivo.',
   },
 } as const;
 
 export type TranslationKey = keyof (typeof translations)['en'];
+
+const statusMessageKeys: Partial<Record<number, TranslationKey>> = {
+  401: 'invalid_credentials',
+  409: 'account_exists',
+  422: 'invalid_request',
+};
 
 export function getDeviceLanguage(): AppLanguage {
   const locale = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
@@ -130,4 +152,28 @@ export function getDeviceLanguage(): AppLanguage {
 
 export function translate(language: AppLanguage, key: TranslationKey): string {
   return translations[language][key];
+}
+
+export function translateError(
+  error: unknown,
+  language: AppLanguage,
+  fallbackKey: TranslationKey,
+): string {
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = error.status;
+    if (typeof status === 'number') {
+      if (status === 404) {
+        const kind =
+          'kind' in error && typeof error.kind === 'string' ? error.kind : undefined;
+        if (kind === 'api_route_missing') return translate(language, 'api_route_missing');
+        if (kind === 'resource_not_found') return translate(language, 'resource_not_found');
+        return translate(language, 'request_failed');
+      }
+      const key =
+        statusMessageKeys[status] ??
+        (status >= 500 ? 'service_unavailable' : 'request_failed');
+      return translate(language, key);
+    }
+  }
+  return translate(language, fallbackKey);
 }

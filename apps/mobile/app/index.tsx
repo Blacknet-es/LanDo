@@ -13,7 +13,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect } from 'expo-router';
 import { ApiClientError, createApiClient } from '@shared/api/client';
-import { getDeviceLanguage, translate, type AppLanguage } from '@shared/i18n';
+import {
+  getDeviceLanguage,
+  translate,
+  translateError,
+  type AppLanguage,
+} from '@shared/i18n';
 import { listEvents } from '../src/application/listEvents';
 import { sendAssistantMessage } from '../src/application/sendAssistantMessage';
 import { updatePreferredLanguage } from '../src/application/updatePreferredLanguage';
@@ -68,7 +73,11 @@ function HomeContent({ accessToken }: { accessToken: string }) {
       } catch (error) {
         if (!controller.signal.aborted) {
           if (error instanceof ApiClientError && error.status === 401) {
-            void signOut();
+            void signOut().catch((signOutError: unknown) => {
+              setChatError(
+                translateError(signOutError, language, 'session_storage_clear_failed'),
+              );
+            });
             return;
           }
           setEvents(MOCK_EVENTS);
@@ -81,7 +90,7 @@ function HomeContent({ accessToken }: { accessToken: string }) {
 
     void loadEvents();
     return () => controller.abort();
-  }, [api, signOut]);
+  }, [api, signOut, language]);
 
   const visibleEvents = useMemo(() => {
     const now = new Date();
@@ -123,9 +132,7 @@ function HomeContent({ accessToken }: { accessToken: string }) {
       if (error instanceof ApiClientError && error.status === 401) {
         await signOut();
       }
-      setChatError(
-        error instanceof Error ? error.message : t('chat_failed'),
-      );
+      setChatError(translateError(error, language, 'chat_failed'));
       setMessage(content);
     } finally {
       setSending(false);
@@ -170,9 +177,7 @@ function HomeContent({ accessToken }: { accessToken: string }) {
                   const nextLanguage = language === 'es' ? 'en' : 'es';
                   setLanguage(nextLanguage);
                   void updatePreferredLanguage(api, nextLanguage).catch((error: unknown) => {
-                    setChatError(
-                      error instanceof Error ? error.message : t('connection_failed'),
-                    );
+                    setChatError(translateError(error, nextLanguage, 'connection_failed'));
                   });
                 }}
                 style={styles.languageButton}
@@ -182,7 +187,13 @@ function HomeContent({ accessToken }: { accessToken: string }) {
               <Pressable
                 accessibilityLabel={t('logout')}
                 accessibilityRole="button"
-                onPress={() => void signOut().catch(() => undefined)}
+                onPress={() =>
+                  void signOut().catch((error: unknown) => {
+                    setChatError(
+                      translateError(error, language, 'session_storage_clear_failed'),
+                    );
+                  })
+                }
                 style={styles.avatar}
               >
                 <Text style={styles.avatarText}>L</Text>

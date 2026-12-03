@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { getDeviceLanguage, translate } from '@shared/i18n';
+
 import { clearToken, readToken, writeToken } from './tokenStorage';
 
 interface SessionContextValue {
@@ -14,6 +16,7 @@ interface SessionContextValue {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const language = getDeviceLanguage();
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -25,9 +28,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         setAccessToken(token);
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (!active) return;
-        setStorageError(error instanceof Error ? error.message : 'No se pudo leer la sesión.');
+        setStorageError(translate(language, 'session_storage_read_failed'));
       })
       .finally(() => {
         if (active) setReady(true);
@@ -35,24 +38,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [language]);
 
   const signIn = useCallback(async (token: string) => {
-    await writeToken(token);
+    try {
+      await writeToken(token);
+    } catch (error) {
+      setStorageError(translate(language, 'session_storage_failed'));
+      throw error;
+    }
     setAccessToken(token);
-  }, []);
+  }, [language]);
 
   const signOut = useCallback(async () => {
     try {
       await clearToken();
       setStorageError(null);
     } catch (error) {
-      setStorageError(error instanceof Error ? error.message : 'No se pudo cerrar la sesión.');
+      setStorageError(translate(language, 'session_storage_clear_failed'));
       throw error;
     } finally {
       setAccessToken(null);
     }
-  }, []);
+  }, [language]);
 
   const value = useMemo(
     () => ({ accessToken, storageError, ready, signIn, signOut }),

@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import { Redirect } from 'expo-router';
 
-import { ApiClientError, createApiClient } from '@shared/api/client';
-import { getDeviceLanguage, translate } from '@shared/i18n';
+import { createApiClient } from '@shared/api/client';
+import { getDeviceLanguage, translate, translateError } from '@shared/i18n';
 import { authenticate } from '../src/application/authenticate';
 import { useSession } from '../src/auth/SessionProvider';
 
@@ -44,18 +44,13 @@ export default function LoginScreen() {
     setError('');
     try {
       const token = await authenticate(api, normalizedEmail, password, registering);
-      await signIn(token);
+      try {
+        await signIn(token);
+      } catch {
+        setError(t('session_storage_failed'));
+      }
     } catch (caught) {
-      const status = caught instanceof ApiClientError ? caught.status : undefined;
-      setError(
-        status === 409
-          ? t('account_exists')
-          : status === 401
-            ? t('invalid_credentials')
-            : caught instanceof Error
-              ? caught.message
-              : t('connection_failed'),
-      );
+      setError(translateError(caught, language, 'connection_failed'));
     } finally {
       setBusy(false);
     }

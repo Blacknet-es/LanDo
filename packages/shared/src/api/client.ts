@@ -6,11 +6,14 @@ export class ApiClientError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly kind: ApiClientErrorKind = 'request',
   ) {
     super(message);
     this.name = 'ApiClientError';
   }
 }
+
+export type ApiClientErrorKind = 'api_route_missing' | 'resource_not_found' | 'request';
 
 export interface ApiClient {
   register(email: string, password: string): Promise<UserResponse>;
@@ -46,6 +49,7 @@ export function createApiClient(
     if (!response.ok) {
       const body = await response.text();
       let message = body;
+      let detail: string | undefined;
       try {
         const parsed: unknown = JSON.parse(body);
         if (
@@ -54,14 +58,24 @@ export function createApiClient(
           'detail' in parsed &&
           typeof parsed.detail === 'string'
         ) {
-          message = parsed.detail;
+          detail = parsed.detail;
+          message = detail;
         }
       } catch {
         // Keep the response body as the error message when it is not JSON.
       }
+      const kind: ApiClientErrorKind =
+        response.status !== 404
+          ? 'request'
+          : detail === 'Not Found'
+            ? 'api_route_missing'
+            : detail && /\bnot found\b/i.test(detail)
+              ? 'resource_not_found'
+              : 'request';
       throw new ApiClientError(
         message || `API request failed with HTTP ${response.status}`,
         response.status,
+        kind,
       );
     }
     return (await response.json()) as T;
