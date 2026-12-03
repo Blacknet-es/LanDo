@@ -11,10 +11,8 @@ Naming convention: <AggregateChange>DomainEvent
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
-
 
 # ── Base ──────────────────────────────────────────────────────────────────────
 
@@ -31,7 +29,7 @@ class DomainEvent:
 
     event_id: UUID = field(default_factory=uuid4)
     occurred_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
+        default_factory=lambda: datetime.now(UTC)
     )
 
 
@@ -59,10 +57,10 @@ class EventRescheduledDomainEvent(DomainEvent):
     """
 
     aggregate_id: str = ""
-    old_start: Optional[datetime] = None
-    new_start: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    old_end: Optional[datetime] = None
-    new_end: Optional[datetime] = None
+    old_start: datetime | None = None
+    new_start: datetime = field(default_factory=lambda: datetime.now(UTC))
+    old_end: datetime | None = None
+    new_end: datetime | None = None
 
 
 @dataclass(frozen=True)

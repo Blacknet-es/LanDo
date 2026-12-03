@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlmodel import Session, select
@@ -57,7 +57,7 @@ class SqlModelLocationRepository(LocationRepository):
     def save(self, location: UserLocation) -> UserLocation:
         location.validate_coordinates()
         location.user_id = self.user_id
-        location.updated_at = datetime.now(timezone.utc)
+        location.updated_at = datetime.now(UTC)
         model = self.session.get(UserLocationModel, location.id)
         if model is not None and model.user_id != self.user_id:
             raise ValueError("Cannot update a location owned by another user.")

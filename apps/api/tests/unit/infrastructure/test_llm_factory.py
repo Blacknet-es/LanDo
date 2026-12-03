@@ -2,14 +2,12 @@
 Tests for LLM Provider Factory and Fallback logic.
 """
 
-import pytest
-from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_ollama import ChatOllama
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_anthropic import ChatAnthropic
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 
-from src.infrastructure.llm.factory import get_llm_provider, DEFAULT_OLLAMA_MODEL
+from src.infrastructure.llm.factory import DEFAULT_OLLAMA_MODEL, get_llm_provider
 
 
 class TestLLMProviderFactory:

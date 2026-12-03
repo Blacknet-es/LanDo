@@ -1,9 +1,10 @@
 """Unit tests for Event Domain entities, value objects, and invariants."""
 
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
-from src.domain.events.entities import Event, Typology
+from src.domain.events.entities import Event
 from src.domain.events.exceptions import (
     ImmutableEventException,
     InvalidCognitiveLoadException,
@@ -21,7 +22,7 @@ from src.domain.events.value_objects import (
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class TestEventInvariantsAndImmutability:
@@ -166,39 +167,39 @@ class TestRecurrenceRule:
             )
 
     def test_daily_recurrence_occurrences(self):
-        start = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
         rule = RecurrenceRule(frequency=RecurrenceFrequency.DAILY, interval=1, count=3)
 
         dates = rule.generate_occurrences(start)
         assert len(dates) == 3
-        assert dates[0] == datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
-        assert dates[1] == datetime(2026, 1, 2, 10, 0, tzinfo=timezone.utc)
-        assert dates[2] == datetime(2026, 1, 3, 10, 0, tzinfo=timezone.utc)
+        assert dates[0] == datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+        assert dates[1] == datetime(2026, 1, 2, 10, 0, tzinfo=UTC)
+        assert dates[2] == datetime(2026, 1, 3, 10, 0, tzinfo=UTC)
 
     def test_weekly_recurrence_occurrences(self):
-        start = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
         rule = RecurrenceRule(frequency=RecurrenceFrequency.WEEKLY, interval=2, count=3)
 
         dates = rule.generate_occurrences(start)
         assert len(dates) == 3
-        assert dates[0] == datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
-        assert dates[1] == datetime(2026, 1, 15, 9, 0, tzinfo=timezone.utc)
-        assert dates[2] == datetime(2026, 1, 29, 9, 0, tzinfo=timezone.utc)
+        assert dates[0] == datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+        assert dates[1] == datetime(2026, 1, 15, 9, 0, tzinfo=UTC)
+        assert dates[2] == datetime(2026, 1, 29, 9, 0, tzinfo=UTC)
 
     def test_monthly_recurrence_occurrences(self):
-        start = datetime(2026, 1, 31, 14, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 1, 31, 14, 0, tzinfo=UTC)
         rule = RecurrenceRule(frequency=RecurrenceFrequency.MONTHLY, interval=1, count=3)
 
         dates = rule.generate_occurrences(start)
         assert len(dates) == 3
-        assert dates[0] == datetime(2026, 1, 31, 14, 0, tzinfo=timezone.utc)
+        assert dates[0] == datetime(2026, 1, 31, 14, 0, tzinfo=UTC)
         # February 2026 has 28 days
-        assert dates[1] == datetime(2026, 2, 28, 14, 0, tzinfo=timezone.utc)
-        assert dates[2] == datetime(2026, 3, 31, 14, 0, tzinfo=timezone.utc)
+        assert dates[1] == datetime(2026, 2, 28, 14, 0, tzinfo=UTC)
+        assert dates[2] == datetime(2026, 3, 31, 14, 0, tzinfo=UTC)
 
     def test_until_date_limits_occurrences(self):
-        start = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
-        until = datetime(2026, 1, 4, 12, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+        until = datetime(2026, 1, 4, 12, 0, tzinfo=UTC)
         rule = RecurrenceRule(
             frequency=RecurrenceFrequency.DAILY,
             interval=1,
@@ -207,7 +208,7 @@ class TestRecurrenceRule:
 
         dates = rule.generate_occurrences(start)
         assert len(dates) == 4
-        assert dates[-1] == datetime(2026, 1, 4, 10, 0, tzinfo=timezone.utc)
+        assert dates[-1] == datetime(2026, 1, 4, 10, 0, tzinfo=UTC)
 
 
 class TestEventReminder:

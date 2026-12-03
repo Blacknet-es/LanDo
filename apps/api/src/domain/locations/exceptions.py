@@ -17,7 +17,10 @@ class InvalidCoordinatesException(LandoDomainException):
     """Raised when latitude or longitude are outside valid geographic bounds."""
 
     def __init__(self, lat: float, lon: float) -> None:
-        super().__init__(f"Invalid coordinates: latitude={lat} (must be -90..90), longitude={lon} (must be -180..180).")
+        super().__init__(
+            f"Invalid coordinates: latitude={lat} (must be -90..90), "
+            f"longitude={lon} (must be -180..180)."
+        )
         self.lat = lat
         self.lon = lon
 

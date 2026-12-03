@@ -2,7 +2,7 @@
 Unit tests for LangGraph Agent Graph and workflow execution.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -73,7 +73,7 @@ class TestAgentGraph:
             llm=fake_llm,
             session=session,
             user_id=get_test_user_id(session),
-            current_datetime=datetime(2026, 11, 4, 18, 0, tzinfo=timezone.utc),
+            current_datetime=datetime(2026, 11, 4, 18, 0, tzinfo=UTC),
             checkpointer=cp,
         )
 
@@ -94,7 +94,7 @@ class TestAgentGraph:
             llm=fake_llm,
             session=session,
             user_id=get_test_user_id(session),
-            current_datetime=datetime(2026, 11, 4, 18, 0, tzinfo=timezone.utc),
+            current_datetime=datetime(2026, 11, 4, 18, 0, tzinfo=UTC),
             checkpointer=cp,
         )
 

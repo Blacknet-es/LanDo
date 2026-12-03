@@ -1,16 +1,22 @@
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 from sqlmodel.pool import StaticPool
 
 from src.config import settings
-from src.infrastructure.db.models import UserLocationModel
+from src.infrastructure.db.models import (
+    EventOutboxModel,
+    EventReminderModel,
+    InboundWebhookIdempotencyModel,
+    UserLocationModel,
+)
 from src.infrastructure.db.session import get_session
 from src.main import app
 from src.presentation.http.dependencies import get_location_trigger_use_case
 from src.routers import webhooks
-from tests.auth_utils import create_test_user
+from src.security.auth import create_access_token
+from tests.auth_utils import create_test_user, get_test_user_id
 
 
 def test_settings_load_webhook_secret_from_environment(
@@ -204,7 +210,7 @@ def test_non_ascii_secret_mismatch_returns_unauthorized(
     assert exc_info.value.status_code == 401
 
 
-def test_location_trigger_returns_structured_error_on_unexpected_exception(
+def test_location_trigger_returns_safe_error_on_unexpected_exception(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "webhook_secret", "test-secret")
@@ -225,10 +231,8 @@ def test_location_trigger_returns_structured_error_on_unexpected_exception(
     )
 
     assert response.status_code == 500
-    assert response.json()["detail"] == {
-        "message": "Failed to process location trigger",
-        "error": "location service unavailable",
-    }
+    assert response.json()["detail"] == "Failed to process location trigger"
+    assert "location service unavailable" not in response.text
 
 
 def test_external_event_returns_not_found_for_unknown_event(
@@ -247,3 +251,141 @@ def test_external_event_returns_not_found_for_unknown_event(
     )
 
     assert response.status_code == 404
+
+
+def test_external_event_deduplicates_retries_and_rejects_key_reuse(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    session: Session,
+) -> None:
+    monkeypatch.setattr(settings, "webhook_secret", "test-secret")
+    user_id = get_test_user_id(session)
+    created = client.post(
+        "/api/v1/events",
+        json={
+            "title": "External calendar event",
+            "start_time": "2026-12-03T12:00:00Z",
+            "source": "CALDAV",
+        },
+        headers={"Authorization": f"Bearer {create_access_token(user_id)}"},
+    )
+    assert created.status_code == 201
+    event_id = created.json()["id"]
+    payload = {
+        "user_id": str(user_id),
+        "event_id": event_id,
+        "external_event_id": "calendar-event-123",
+        "reminder_minutes": [15, 30],
+    }
+    headers = {"X-LanDo-Webhook-Secret": "test-secret"}
+    outbox_count_before = len(session.exec(select(EventOutboxModel)).all())
+
+    first = client.post("/api/v1/webhooks/external-event", json=payload, headers=headers)
+    retry = client.post("/api/v1/webhooks/external-event", json=payload, headers=headers)
+
+    assert first.status_code == 200
+    assert retry.status_code == 200
+    reminders = session.exec(
+        select(EventReminderModel).where(EventReminderModel.event_id == event_id)
+    ).all()
+    idempotency_rows = session.exec(
+        select(InboundWebhookIdempotencyModel).where(
+            InboundWebhookIdempotencyModel.user_id == user_id,
+            InboundWebhookIdempotencyModel.idempotency_key == "calendar-event-123",
+        )
+    ).all()
+    assert [reminder.minutes_before for reminder in reminders] == [15, 30]
+    assert len(idempotency_rows) == 1
+    assert len(session.exec(select(EventOutboxModel)).all()) == outbox_count_before
+
+    conflicting_retry = client.post(
+        "/api/v1/webhooks/external-event",
+        json={**payload, "reminder_minutes": [45]},
+        headers=headers,
+    )
+    assert conflicting_retry.status_code == 409
+    assert len(
+        session.exec(
+            select(EventReminderModel).where(EventReminderModel.event_id == event_id)
+        ).all()
+    ) == 2
+
+
+def test_external_event_idempotency_is_scoped_to_user(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    session: Session,
+) -> None:
+    monkeypatch.setattr(settings, "webhook_secret", "test-secret")
+    first_user_id = get_test_user_id(session)
+    second_user = create_test_user(session, "other-external-event@example.com")
+    first_user_headers = {
+        "Authorization": f"Bearer {create_access_token(first_user_id)}",
+    }
+    second_user_headers = {
+        "Authorization": f"Bearer {create_access_token(second_user.id)}",
+    }
+    first_event = client.post(
+        "/api/v1/events",
+        json={
+            "title": "First user's event",
+            "start_time": "2026-12-03T12:00:00Z",
+            "source": "CALDAV",
+        },
+        headers=first_user_headers,
+    )
+    second_event = client.post(
+        "/api/v1/events",
+        json={
+            "title": "Second user's event",
+            "start_time": "2026-12-03T12:00:00Z",
+            "source": "CALDAV",
+        },
+        headers=second_user_headers,
+    )
+    assert first_event.status_code == 201
+    assert second_event.status_code == 201
+
+    headers = {
+        "X-LanDo-Webhook-Secret": "test-secret",
+        "Idempotency-Key": "shared-provider-event-123",
+    }
+    first_response = client.post(
+        "/api/v1/webhooks/external-event",
+        json={
+            "user_id": str(first_user_id),
+            "event_id": first_event.json()["id"],
+            "reminder_minutes": [10],
+        },
+        headers=headers,
+    )
+    second_response = client.post(
+        "/api/v1/webhooks/external-event",
+        json={
+            "user_id": str(second_user.id),
+            "event_id": second_event.json()["id"],
+            "reminder_minutes": [20],
+        },
+        headers=headers,
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+    first_reminders = session.exec(
+        select(EventReminderModel).where(
+            EventReminderModel.event_id == first_event.json()["id"]
+        )
+    ).all()
+    second_reminders = session.exec(
+        select(EventReminderModel).where(
+            EventReminderModel.event_id == second_event.json()["id"]
+        )
+    ).all()
+    idempotency_rows = session.exec(
+        select(InboundWebhookIdempotencyModel).where(
+            InboundWebhookIdempotencyModel.idempotency_key == "shared-provider-event-123"
+        )
+    ).all()
+    assert [reminder.minutes_before for reminder in first_reminders] == [10]
+    assert [reminder.minutes_before for reminder in second_reminders] == [20]
+    assert {row.user_id for row in idempotency_rows} == {first_user_id, second_user.id}

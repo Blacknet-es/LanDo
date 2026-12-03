@@ -2,7 +2,7 @@
 Unit tests for LangChain event tools.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
@@ -108,7 +108,7 @@ class TestEventTools:
         user_id = get_test_user_id(session)
         repo = SqlModelEventRepository(session, user_id)
         # Manually create external event (is_read_only=True)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         ext_event = Event.create(
             title="Google Calendar Event",
             time_range=TimeRange(start_time=now),

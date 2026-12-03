@@ -62,7 +62,7 @@ class TestLocationsApiIntegration:
         assert get_res.status_code == 200
         locs = get_res.json()
         assert len(locs) >= 1
-        assert any(l["name"] == "Home" for l in locs)
+        assert any(location["name"] == "Home" for location in locs)
 
     def test_create_location_invalid_coords(self, client: TestClient):
         res = client.post(

@@ -7,7 +7,8 @@ def verify_required_extensions(connection: Connection) -> None:
     ).scalar_one_or_none()
     if vector_version is None:
         raise RuntimeError(
-            "PostgreSQL pgvector is not enabled. Apply the database migrations in apps/db/migrations."
+            "PostgreSQL pgvector is not enabled. "
+            "Apply the database migrations in apps/db/migrations."
         )
 
     migration_table_exists = connection.execute(

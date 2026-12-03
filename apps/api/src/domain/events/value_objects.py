@@ -10,8 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Optional
-
 
 # ── Enumerations ──────────────────────────────────────────────────────────────
 
@@ -80,7 +78,7 @@ class TimeRange:
     """
 
     start_time: datetime
-    end_time: Optional[datetime] = None
+    end_time: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.end_time is not None and self.end_time <= self.start_time:
@@ -88,7 +86,7 @@ class TimeRange:
                 f"end_time ({self.end_time}) must be strictly after start_time ({self.start_time})."
             )
 
-    def duration_minutes(self) -> Optional[float]:
+    def duration_minutes(self) -> float | None:
         """Return event duration in minutes, or None for open-ended events."""
         if self.end_time is None:
             return None
@@ -113,8 +111,8 @@ class RecurrenceRule:
 
     frequency: RecurrenceFrequency
     interval: int = 1
-    until_date: Optional[datetime] = None
-    count: Optional[int] = None
+    until_date: datetime | None = None
+    count: int | None = None
 
     def __post_init__(self) -> None:
         if self.interval < 1:
@@ -139,8 +137,8 @@ class RecurrenceRule:
         Calculate and generate upcoming event dates based on the recurrence rule.
         Includes start_time as the 1st occurrence if count >= 1 or until_date >= start_time.
         """
-        from datetime import timedelta
         import calendar
+        from datetime import timedelta
 
         occurrences: list[datetime] = []
         limit = self.count if self.count is not None else max_occurrences

@@ -122,6 +122,23 @@ class EventOutboxModel(SQLModel, table=True):
     last_error: str | None = Field(default=None, sa_type=Text)
 
 
+class InboundWebhookIdempotencyModel(SQLModel, table=True):
+    __tablename__ = "inbound_webhook_idempotency"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "idempotency_key",
+            name="uq_inbound_webhook_idempotency_user_key",
+        ),
+    )
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="users.id")
+    idempotency_key: str = Field(max_length=255)
+    request_hash: str = Field(max_length=64)
+    created_at: datetime = Field(default_factory=_now)
+
+
 # ── Typology ──────────────────────────────────────────────────────────────────
 
 

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
 
 from src.domain.events.value_objects import (
     DopamineReward,
@@ -28,8 +27,8 @@ from src.domain.events.value_objects import (
 class RecurrenceRuleDTO:
     frequency: RecurrenceFrequency
     interval: int = 1
-    until_date: Optional[datetime] = None
-    count: Optional[int] = None
+    until_date: datetime | None = None
+    count: int | None = None
 
 
 # ── Commands ──────────────────────────────────────────────────────────────────
@@ -41,19 +40,19 @@ class CreateEventCommand:
 
     title: str
     start_time: datetime
-    end_time: Optional[datetime] = None
-    description: Optional[str] = None
+    end_time: datetime | None = None
+    description: str | None = None
     is_all_day: bool = False
     source: EventSource = EventSource.LOCAL
-    external_id: Optional[str] = None
-    typology_id: Optional[str] = None
+    external_id: str | None = None
+    typology_id: str | None = None
     trigger_type: TriggerType = TriggerType.TIME_BASED
-    location_id: Optional[str] = None
-    trigger_condition: Optional[TriggerCondition] = None
+    location_id: str | None = None
+    trigger_condition: TriggerCondition | None = None
     energy_level: EnergyLevel = EnergyLevel.MEDIUM_ENERGY
     cognitive_load: int = 3
     dopamine_reward: DopamineReward = DopamineReward.MEDIUM
-    recurrence_rule: Optional[RecurrenceRuleDTO] = None
+    recurrence_rule: RecurrenceRuleDTO | None = None
     # Reminder offsets in minutes (e.g. [15, 60] = 15 min and 1 hr before)
     reminder_minutes: list[int] = field(default_factory=list)
 
@@ -64,7 +63,7 @@ class RescheduleEventCommand:
 
     event_id: str
     new_start_time: datetime
-    new_end_time: Optional[datetime] = None
+    new_end_time: datetime | None = None
 
 
 @dataclass

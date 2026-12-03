@@ -1,12 +1,16 @@
 import logging
 import secrets
+from collections.abc import Callable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
-from src.application.events.absorb_reminders import AbsorbExternalRemindersUseCase
-from src.application.events.dtos import AbsorbExternalRemindersCommand
+from src.application.webhooks.process_external_event import (
+    ProcessExternalEventWebhookCommand,
+    ProcessExternalEventWebhookUseCase,
+    WebhookIdempotencyStatus,
+)
 from src.application.webhooks.process_location_trigger import (
     ProcessLocationTriggerUseCase,
     WebhookLocationNotFound,
@@ -16,8 +20,8 @@ from src.config import settings
 from src.domain.events.exceptions import EventNotFoundException
 from src.domain.events.value_objects import TriggerType
 from src.presentation.http.dependencies import (
-    get_absorb_external_reminders_use_case_factory,
     get_location_trigger_use_case,
+    get_process_external_event_webhook_use_case_factory,
 )
 
 router = APIRouter()
@@ -60,19 +64,34 @@ class LocationTriggerRequest(BaseModel):
 
 class ExternalEventRequest(BaseModel):
     user_id: UUID
-    event_id: str = Field(min_length=1)
+    event_id: str = Field(min_length=1, max_length=255)
+    external_event_id: str | None = Field(default=None, min_length=1, max_length=255)
     reminder_minutes: list[int] = Field(default_factory=list)
 
+    @field_validator("event_id", "external_event_id")
+    @classmethod
+    def identifiers_must_not_be_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Identifier must not be blank")
+        return normalized
 
-@router.post("/location-trigger")
-async def location_trigger(
+
+class WebhookResponse(BaseModel):
+    message: str
+
+
+@router.post("/location-trigger", response_model=WebhookResponse)
+def location_trigger(
     payload: LocationTriggerRequest,
     _: None = Depends(verify_webhook_secret),
     use_case: ProcessLocationTriggerUseCase = Depends(get_location_trigger_use_case),
-) -> dict:
+) -> WebhookResponse:
     try:
         use_case.execute(payload.user_id, payload.location_id)
-        return {"message": "Location trigger received"}
+        return WebhookResponse(message="Location trigger received")
     except WebhookUserNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except WebhookLocationNotFound as exc:
@@ -87,30 +106,63 @@ async def location_trigger(
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={
-                "message": "Failed to process location trigger",
-                "error": str(exc),
-            },
+            detail="Failed to process location trigger",
         ) from exc
 
 
-@router.post("/external-event")
-async def external_event(
+@router.post("/external-event", response_model=WebhookResponse)
+def external_event(
     event_data: ExternalEventRequest,
+    idempotency_key: str | None = Header(
+        default=None,
+        alias="Idempotency-Key",
+        max_length=255,
+    ),
     _: None = Depends(verify_webhook_secret),
-    use_case_factory=Depends(get_absorb_external_reminders_use_case_factory),
-) -> dict:
-    use_case: AbsorbExternalRemindersUseCase = use_case_factory(event_data.user_id)
-    command = AbsorbExternalRemindersCommand(
+    use_case_factory: Callable[[UUID], ProcessExternalEventWebhookUseCase] = Depends(
+        get_process_external_event_webhook_use_case_factory
+    ),
+) -> WebhookResponse:
+    provided_key = idempotency_key
+    if provided_key is None:
+        provided_key = event_data.external_event_id or event_data.event_id
+    idempotency_key = provided_key.strip()
+    if not idempotency_key:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Idempotency-Key must not be blank",
+        )
+
+    use_case = use_case_factory(event_data.user_id)
+    command = ProcessExternalEventWebhookCommand(
+        user_id=event_data.user_id,
         event_id=event_data.event_id,
+        external_event_id=event_data.external_event_id,
         reminder_minutes=event_data.reminder_minutes,
+        idempotency_key=idempotency_key,
     )
     try:
-        use_case.execute(command)
+        result = use_case.execute(command)
     except EventNotFoundException as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
         ) from exc
+    except Exception as exc:
+        logger.exception(
+            "Failed to process external event webhook for user %s and event %s",
+            event_data.user_id,
+            event_data.event_id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to process external event",
+        ) from exc
 
-    return {"message": "External event absorbed"}
+    if result is WebhookIdempotencyStatus.CONFLICT:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Idempotency-Key was already used with a different payload",
+        )
+
+    return WebhookResponse(message="External event absorbed")

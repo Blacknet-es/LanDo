@@ -49,6 +49,11 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
 
+# StrEnum changes str(member), so preserve the existing public enum behavior.
+[tool.ruff.lint.per-file-ignores]
+"src/domain/events/value_objects.py" = ["UP042"]
+"src/domain/settings/models.py" = ["UP042"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

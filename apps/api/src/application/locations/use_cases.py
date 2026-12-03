@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import List
 from uuid import UUID
 
 from src.domain.locations.models import UserLocation
@@ -37,5 +36,5 @@ class ListUserLocationsUseCase:
     def __init__(self, repository: LocationRepository) -> None:
         self.repository = repository
 
-    def execute(self, limit: int = 100, offset: int = 0) -> List[UserLocation]:
+    def execute(self, limit: int = 100, offset: int = 0) -> list[UserLocation]:
         return self.repository.list_all(limit=limit, offset=offset)

@@ -1,34 +1,34 @@
 """Unit tests for Application Use Cases and Domain Events."""
 
-from datetime import datetime, timezone, timedelta
-from typing import Optional
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
-from src.application.events.create_event import CreateEventUseCase
-from src.application.events.reschedule_event import RescheduleEventUseCase
 from src.application.events.absorb_reminders import AbsorbExternalRemindersUseCase
+from src.application.events.create_event import CreateEventUseCase
 from src.application.events.dtos import (
-    CreateEventCommand,
-    RescheduleEventCommand,
     AbsorbExternalRemindersCommand,
+    CreateEventCommand,
     RecurrenceRuleDTO,
+    RescheduleEventCommand,
 )
 from src.application.events.repository import EventRepository
-from src.infrastructure.events.dispatcher import InMemoryDomainEventDispatcher
+from src.application.events.reschedule_event import RescheduleEventUseCase
 from src.domain.events.entities import Event
 from src.domain.events.events import (
     EventCreatedDomainEvent,
     EventRescheduledDomainEvent,
-    ReminderScheduledDomainEvent,
     ExternalReminderAbsorbedDomainEvent,
+    ReminderScheduledDomainEvent,
 )
-from src.domain.events.exceptions import ImmutableEventException, EventNotFoundException
+from src.domain.events.exceptions import EventNotFoundException, ImmutableEventException
 from src.domain.events.value_objects import (
-    EventSource,
-    EnergyLevel,
     DopamineReward,
+    EnergyLevel,
+    EventSource,
     RecurrenceFrequency,
 )
+from src.infrastructure.events.dispatcher import InMemoryDomainEventDispatcher
 
 
 class InMemoryEventRepository(EventRepository):
@@ -37,7 +37,7 @@ class InMemoryEventRepository(EventRepository):
     def __init__(self) -> None:
         self.events: dict[str, Event] = {}
 
-    def find_by_id(self, event_id: str) -> Optional[Event]:
+    def find_by_id(self, event_id: str) -> Event | None:
         return self.events.get(event_id)
 
     def save(self, event: Event) -> None:
@@ -48,7 +48,7 @@ class InMemoryEventRepository(EventRepository):
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class TestCreateEventUseCase:

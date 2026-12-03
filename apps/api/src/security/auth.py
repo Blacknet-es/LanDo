@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
@@ -7,8 +7,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from sqlmodel import Session
 
-from src.config import settings
 from src.application.users.use_cases import AccessTokenIssuer, PasswordHasher
+from src.config import settings
 from src.domain.users.models import User
 from src.infrastructure.db.models import UserModel
 from src.infrastructure.db.session import get_session
@@ -39,7 +39,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
 
 
 def create_access_token(user_id: UUID) -> str:
-    expires_at = datetime.now(timezone.utc) + timedelta(
+    expires_at = datetime.now(UTC) + timedelta(
         minutes=settings.access_token_expire_minutes
     )
     return jwt.encode(

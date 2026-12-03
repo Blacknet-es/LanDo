@@ -23,6 +23,7 @@ from src.application.users.use_cases import (
     RegisterUserUseCase,
     UpdateUserLanguageUseCase,
 )
+from src.application.webhooks.process_external_event import ProcessExternalEventWebhookUseCase
 from src.application.webhooks.process_location_trigger import ProcessLocationTriggerUseCase
 from src.domain.users.models import User
 from src.infrastructure.agent.chat_runner import LangGraphChatRunner
@@ -34,6 +35,9 @@ from src.infrastructure.db.repositories import SqlModelEventRepository
 from src.infrastructure.db.session import get_session
 from src.infrastructure.db.settings_repository import SqlModelUserSettingsRepository
 from src.infrastructure.db.user_repository import SqlModelUserRepository
+from src.infrastructure.db.webhook_idempotency_repository import (
+    SqlModelInboundWebhookIdempotencyRepository,
+)
 from src.infrastructure.events.dispatcher import SqlModelDomainEventDispatcher
 from src.infrastructure.llm.ollama_catalog import HttpxOllamaModelCatalog
 from src.security.auth import JwtAccessTokenIssuer, PwdlibPasswordHasher, get_current_user
@@ -143,19 +147,27 @@ def get_update_user_language_use_case(
     return UpdateUserLanguageUseCase(SqlModelUserRepository(session))
 
 
-def get_absorb_external_reminders_use_case_factory(
+def get_process_external_event_webhook_use_case_factory(
     session: Session = Depends(get_session),
-) -> Callable[[UUID], AbsorbExternalRemindersUseCase]:
-    return lambda user_id: AbsorbExternalRemindersUseCase(
-        SqlModelEventRepository(session, user_id),
-        SqlModelDomainEventDispatcher(session, user_id),
-    )
+) -> Callable[[UUID], ProcessExternalEventWebhookUseCase]:
+    def create_use_case(user_id: UUID) -> ProcessExternalEventWebhookUseCase:
+        absorb_reminders = AbsorbExternalRemindersUseCase(
+            SqlModelEventRepository(session, user_id),
+            SqlModelDomainEventDispatcher(session, user_id),
+        )
+        return ProcessExternalEventWebhookUseCase(
+            SqlModelInboundWebhookIdempotencyRepository(session),
+            absorb_reminders,
+        )
+
+    return create_use_case
 
 
 def get_list_ollama_models_use_case(
     repository: SqlModelUserSettingsRepository = Depends(get_user_settings_repository),
 ) -> ListOllamaModelsUseCase:
-    return ListOllamaModelsUseCase(repository, HttpxOllamaModelCatalog())
+    settings = repository.get_settings()
+    return ListOllamaModelsUseCase(settings.ollama_base_url, HttpxOllamaModelCatalog())
 
 
 def get_location_trigger_use_case(

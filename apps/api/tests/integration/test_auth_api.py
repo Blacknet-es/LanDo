@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import jwt
 import pytest
@@ -125,7 +125,7 @@ def test_events_and_settings_are_isolated_between_users(
         "/api/v1/events",
         json={
             "title": "Private event",
-            "start_time": datetime.now(timezone.utc).isoformat(),
+            "start_time": datetime.now(UTC).isoformat(),
         },
     )
     assert created.status_code == 201

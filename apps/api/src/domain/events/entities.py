@@ -15,8 +15,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from src.domain.events.events import (
     DomainEvent,
@@ -36,13 +35,13 @@ from src.domain.events.value_objects import (
     EventSource,
     RecurrenceRule,
     TimeRange,
-    TriggerType,
     TriggerCondition,
+    TriggerType,
 )
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _new_id() -> str:
@@ -81,7 +80,7 @@ class Typology:
         self.name = new_name.strip()
         self.updated_at = _now()
 
-    def update_appearance(self, color_hex: Optional[str] = None, icon: Optional[str] = None) -> None:
+    def update_appearance(self, color_hex: str | None = None, icon: str | None = None) -> None:
         if self.is_system_preset:
             raise ValueError("Cannot modify the appearance of a system preset typology.")
         if color_hex is not None:
@@ -118,22 +117,22 @@ class Event:
 
     # ── Core fields ───────────────────────────────────────────────────────────
     title: str = ""
-    description: Optional[str] = None
+    description: str | None = None
     time_range: TimeRange = field(default_factory=lambda: TimeRange(start_time=_now()))
     is_all_day: bool = False
 
     # ── Provenance ────────────────────────────────────────────────────────────
     source: EventSource = EventSource.LOCAL
-    external_id: Optional[str] = None
+    external_id: str | None = None
     is_read_only: bool = False
 
     # ── Typology ──────────────────────────────────────────────────────────────
-    typology_id: Optional[str] = None
+    typology_id: str | None = None
 
     # ── Location & Geofencing ────────────────────────────────────────────────
     trigger_type: TriggerType = TriggerType.TIME_BASED
-    location_id: Optional[str] = None
-    trigger_condition: Optional[TriggerCondition] = None
+    location_id: str | None = None
+    trigger_condition: TriggerCondition | None = None
 
     # ── ADHD / Cognitive load attributes ─────────────────────────────────────
     energy_level: EnergyLevel = EnergyLevel.MEDIUM_ENERGY
@@ -141,7 +140,7 @@ class Event:
     dopamine_reward: DopamineReward = DopamineReward.MEDIUM
 
     # ── Recurrence ────────────────────────────────────────────────────────────
-    recurrence_rule: Optional[RecurrenceRule] = None
+    recurrence_rule: RecurrenceRule | None = None
 
     # ── Reminders ─────────────────────────────────────────────────────────────
     reminders: list[EventReminder] = field(default_factory=list)
@@ -203,12 +202,12 @@ class Event:
 
     def update_details(
         self,
-        title: Optional[str] = None,
-        description: Optional[str] = None,
-        energy_level: Optional[EnergyLevel] = None,
-        cognitive_load: Optional[int] = None,
-        dopamine_reward: Optional[DopamineReward] = None,
-        typology_id: Optional[str] = None,
+        title: str | None = None,
+        description: str | None = None,
+        energy_level: EnergyLevel | None = None,
+        cognitive_load: int | None = None,
+        dopamine_reward: DopamineReward | None = None,
+        typology_id: str | None = None,
     ) -> None:
         """
         Update mutable descriptive fields.
@@ -314,18 +313,18 @@ class Event:
         title: str,
         time_range: TimeRange,
         *,
-        description: Optional[str] = None,
+        description: str | None = None,
         is_all_day: bool = False,
         source: EventSource = EventSource.LOCAL,
-        external_id: Optional[str] = None,
-        typology_id: Optional[str] = None,
+        external_id: str | None = None,
+        typology_id: str | None = None,
         trigger_type: TriggerType = TriggerType.TIME_BASED,
-        location_id: Optional[str] = None,
-        trigger_condition: Optional[TriggerCondition] = None,
+        location_id: str | None = None,
+        trigger_condition: TriggerCondition | None = None,
         energy_level: EnergyLevel = EnergyLevel.MEDIUM_ENERGY,
         cognitive_load: int = 3,
         dopamine_reward: DopamineReward = DopamineReward.MEDIUM,
-        recurrence_rule: Optional[RecurrenceRule] = None,
+        recurrence_rule: RecurrenceRule | None = None,
     ) -> Event:
         """
         Named constructor — preferred way to create a new Event.
