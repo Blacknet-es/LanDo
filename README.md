@@ -60,7 +60,10 @@ The shared-secret webhooks remain machine-authenticated and require the tenant
 UUID in `user_id`; location triggers are accepted only for a location owned by
 that user. External-event webhook bodies also include `user_id`. Send the
 secret using `X-LanDo-Webhook-Secret`; the legacy `X-Webhook-Secret` header is
-still accepted. Configure `WEBHOOK_SECRET` in the environment.
+still accepted. External-event requests are deduplicated per user using
+`Idempotency-Key`, `external_event_id`, or (as a compatibility fallback) the
+event's `event_id`. Reusing a key with a different payload returns HTTP 409.
+Configure `WEBHOOK_SECRET` in the environment.
 
 ## Database migrations
 
@@ -75,6 +78,8 @@ docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v O
   < apps/db/migrations/001_multi_tenant.sql
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' \
   < apps/db/migrations/002_localization_outbox.sql
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' \
+  < apps/db/migrations/003_inbound_webhook_idempotency.sql
 ```
 
 For a database created with the previous schema, skip `000_initial_schema.sql`
@@ -82,7 +87,9 @@ and apply only `001_multi_tenant.sql` using the second command above.
 
 Apply `002_localization_outbox.sql` after `001_multi_tenant.sql` on both fresh
 and upgraded databases. It adds account language preference and a durable event
-outbox. Run the migrations in order before starting the API.
+outbox. Apply `003_inbound_webhook_idempotency.sql` after it to deduplicate
+inbound external-event requests per user. Run the migrations in order before
+starting the API.
 
 This migration intentionally deletes existing event, reminder, location, and
 LLM-settings rows because they have no trustworthy tenant owner. Back up the

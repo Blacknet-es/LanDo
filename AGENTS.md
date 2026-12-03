@@ -21,3 +21,5 @@ docker compose down
 ```
 
 For a fresh Docker database, apply the ordered migrations documented in `README.md` before exercising the API. The Compose E2E smoke check is `docker compose exec -T api uv run python scripts/e2e_stack.py` and additionally requires the configured Ollama service/model.
+
+Consult [ROADMAP.md](./ROADMAP.md) before proposing new features or architectural changes.

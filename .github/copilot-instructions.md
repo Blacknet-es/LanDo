@@ -50,3 +50,5 @@ For a fresh database, start `db` and apply the ordered migration commands in `RE
 - API: run pytest for backend changes; focused tests live in `apps/api/tests/unit` and `apps/api/tests/integration`. Ruff is configured in `apps/api/pyproject.toml`.
 - Mobile: `npm run mobile -- --web` starts Expo web; `npm --workspace=apps/mobile run lint` runs ESLint.
 - Root scripts include `npm run api:dev`, `npm run docker:up`, and `npm run docker:down`. There is no root `npm test` script.
+
+Consult [ROADMAP.md](../ROADMAP.md) before proposing new features or architectural changes.
